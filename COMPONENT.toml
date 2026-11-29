@@ -1,0 +1,16 @@
+[component]
+kind = "tool"
+version = "0.1.0"
+format = "shell"
+id = "sigmaos-downgrade"
+license = "GPL-3.0-or-later"
+description = "SigmaOS package downgrade tool inspired by Arch downgrade. Downgrades packages to previous versions using local cache or snapshots."
+
+[contract]
+provides = ["package-downgrade", "downgrade", "version-rollback"]
+depends_on = ["sigmaos-pacman", "sigmaos-update-system", "sigmaos-generations"]
+
+[maturity]
+status = "alpha"
+test_evidence = "shell script, bash -n syntax check"
+next_milestone = "Add remote version lookup, AUR downgrade, batch downgrade"
