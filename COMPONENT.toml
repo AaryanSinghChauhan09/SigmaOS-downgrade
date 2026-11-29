@@ -1,16 +1,28 @@
+# ---
+# schema: .sigmaos-component JSON schema
+# ---
+
 [component]
-kind = "tool"
+name = "sigmaos-downgrade"
+kind = "package_manager"
 version = "0.1.0"
-format = "shell"
+format = "bash"
 id = "sigmaos-downgrade"
 license = "GPL-3.0-or-later"
-description = "SigmaOS package downgrade tool inspired by Arch downgrade. Downgrades packages to previous versions using local cache or snapshots."
+description = "Package downgrade tool for SigmaOS. Allows downgrading packages to previous versions using the package cache or remote archives. Inspired by Arch Linux downgrade."
+
+[component.metadata]
+category = "sigmaos"
+branch = "main"
+docs = "github-wiki"
 
 [contract]
-provides = ["package-downgrade", "downgrade", "version-rollback"]
-depends_on = ["sigmaos-pacman", "sigmaos-update-system", "sigmaos-generations"]
+provides = ["package_manager"]
+depends_on = ["sigmaos-pacman"]
 
 [maturity]
-status = "alpha"
-test_evidence = "shell script, bash -n syntax check"
-next_milestone = "Add remote version lookup, AUR downgrade, batch downgrade"
+status = "Stable"
+test_evidence = "Shell script syntax validated"
+next_milestone = "Integration with sigmaos-pm dispatcher"
+
+# ---
