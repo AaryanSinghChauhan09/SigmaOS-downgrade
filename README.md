@@ -14,49 +14,8 @@ Package downgrade tool for SigmaOS, inspired by Arch Linux `downgrade`.
 - **Multi-PM support**: Works with pacman, apt, dnf, zypper
 - **Interactive selection**: Choose version interactively or specify directly
 
-## Usage
+## Commands
 
-```bash
-# List available versions
-sigmaos-downgrade --list firefox
+`sigmaos-downgrade` — Package downgrade tool.
 
-# Interactive downgrade
-sigmaos-downgrade firefox
-
-# Downgrade to specific snapshot
-sigmaos-downgrade --snapshot snap-20240101 firefox
-
-# Dry run
-sigmaos-downgrade --dry-run firefox
-```
-
-## Options
-
-| Option | Description |
-|--------|-------------|
-| `-l, --list` | List available versions for downgrade |
-| `-y, --yes` | Assume yes for all prompts |
-| `-d, --dry-run` | Show what would be done |
-| `--snapshot <id>` | Downgrade to specific snapshot |
-| `--cache` | Use package cache only |
-| `--repo <name>` | Specify repository |
-
-## Sources
-
-### Package Cache
-- `/var/cache/pacman/pkg/` - Arch package cache
-- `/var/cache/apt/archives/` - Debian package cache
-- Custom cache directories
-
-### Snapshots
-- `/var/lib/sigmaos/snapshots/` - System snapshots
-- Btrfs/ZFS snapshots
-- Generation-based rollback
-
-## See Also
-
-- [[SigmaOS-update-system]] - System update manager
-- [[SigmaOS-generations]] - System generations
-- [[SigmaOS-pacman]] - Arch package manager
-- [[SigmaOS-btrfs-subvols]] - Btrfs subvolume management
-- [[SigmaOS-zfs-snapshots]] - ZFS snapshot management
+- `downgrade/restore/list`
