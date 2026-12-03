@@ -110,6 +110,17 @@ find_cached_pkgfile() {
         -name "${pkg}-${version}-*${arch}.pkg.tar.*" 2>/dev/null | sort -V | head -1
 }
 
+# Install a local .pkg.tar.* file — prefer the native SigmaOS pacman
+# engine, fall back to system pacman -U.
+install_pkgfile() {
+    local file="$1"
+    if command -v sigmaos-pacman >/dev/null 2>&1; then
+        sudo sigmaos-pacman install "$file"
+    else
+        sudo pacman -U --noconfirm "$file"
+    fi
+}
+
 # Download specific version
 # $cache_only is read from the caller's scope (bash dynamic scoping).
 download_version() {
@@ -124,7 +135,7 @@ download_version() {
         cached=$(find_cached_pkgfile "$pkg" "$version" "$arch")
         if [[ -n "$cached" && -f "$cached" ]]; then
             log_info "Installing $pkg-$version from package cache: $(basename "$cached")"
-            sudo pacman -U --noconfirm "$cached"
+            install_pkgfile "$cached"
             return 0
         fi
 
@@ -160,7 +171,7 @@ download_version() {
             log_error "Download failed: $base$file"
             return 1
         fi
-        sudo pacman -U --noconfirm "$tmpdir/$file"
+        install_pkgfile "$tmpdir/$file"
         rm -rf "$tmpdir"
         return 0
     elif command -v apt-get &>/dev/null; then
