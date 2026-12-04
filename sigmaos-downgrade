@@ -39,7 +39,9 @@ log_error() { echo -e "${RED}==> ERROR:${NC} $*" >&2; }
 # Get current version
 get_current_version() {
     local pkg="$1"
-    if command -v pacman &>/dev/null; then
+    if command -v sigmaos-pacman &>/dev/null; then
+        sigmaos-pacman info "$pkg" --print '%v' 2>/dev/null
+    elif command -v pacman &>/dev/null; then
         pacman -Q "$pkg" 2>/dev/null | awk '{print $2}'
     elif command -v dpkg &>/dev/null; then
         dpkg-query -W -f='${Version}' "$pkg" 2>/dev/null
@@ -217,7 +219,7 @@ restore_from_snapshot() {
         local pkgfile
         pkgfile=$(find "$tmpdir" -type f -name '*.pkg.tar.*' | head -1)
         if [[ -n "$pkgfile" ]]; then
-            sudo pacman -U --noconfirm "$pkgfile"
+            install_pkgfile "$pkgfile"
         else
             log_error "No .pkg.tar.* archive found in snapshot backup"
             rm -rf "$tmpdir"
