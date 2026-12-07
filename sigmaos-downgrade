@@ -201,6 +201,10 @@ download_version() {
 restore_from_snapshot() {
     local pkg="$1"
     local snapshot="$2"
+    [[ "$snapshot" =~ ^[a-zA-Z0-9._-]+$ ]] || {
+        log_error "Invalid snapshot name: $snapshot"
+        return 1
+    }
     local snapdir="$SNAPSHOT_DIR/$snapshot"
 
     if [[ ! -d "$snapdir" ]]; then
