@@ -38,21 +38,68 @@ log_error() { echo -e "${RED}==> ERROR:${NC} $*" >&2; }
 
 # Get current version
 get_current_version() {
+    local pkg="$1" v=""
+    # Try each backend; a binary that exists but yields nothing (e.g.
+    # pacman on a non-Arch host) must not shadow later backends.
+    if [[ -z "$v" ]] && command -v sigmaos-pacman &>/dev/null; then
+        v=$(sigmaos-pacman info "$pkg" --print '%v' 2>/dev/null)
+    fi
+    if [[ -z "$v" ]] && command -v pacman &>/dev/null; then
+        v=$(pacman -Q "$pkg" 2>/dev/null | awk '{print $2}')
+    fi
+    if [[ -z "$v" ]] && command -v dpkg-query &>/dev/null; then
+        v=$(dpkg-query -W -f='${Version}' "$pkg" 2>/dev/null)
+    fi
+    if [[ -z "$v" ]] && command -v rpm &>/dev/null; then
+        v=$(rpm -q --qf '%{VERSION}-%{RELEASE}' "$pkg" 2>/dev/null)
+    fi
+    printf '%s' "$v"
+}
+
+# Debian: versions known to apt's package lists (madison) plus
+# .debs already in the apt archive cache.
+list_apt_versions() {
     local pkg="$1"
-    if command -v sigmaos-pacman &>/dev/null; then
-        sigmaos-pacman info "$pkg" --print '%v' 2>/dev/null
-    elif command -v pacman &>/dev/null; then
-        pacman -Q "$pkg" 2>/dev/null | awk '{print $2}'
-    elif command -v dpkg &>/dev/null; then
-        dpkg-query -W -f='${Version}' "$pkg" 2>/dev/null
-    elif command -v rpm &>/dev/null; then
-        rpm -q --qf '%{VERSION}-%{RELEASE}' "$pkg" 2>/dev/null
+    local current="${2:-}"
+    local candidates=()
+    local line
+
+    if command -v apt-cache >/dev/null 2>&1; then
+        # madison lines: "pkg | version | repo |" — version is field 2
+        while IFS= read -r line; do
+            local v
+            v=$(printf '%s' "$line" | awk -F'|' 'NF>=2 {v=$2; gsub(/[ \t]/,"",v); print v}')
+            [[ -n "$v" ]] && candidates+=("$v")
+        done < <(apt-cache madison "$pkg" 2>/dev/null)
+    fi
+
+    if [[ -d /var/cache/apt/archives ]]; then
+        local f b
+        for f in /var/cache/apt/archives/"${pkg}_"*.deb; do
+            [[ -f "$f" ]] || continue
+            b=$(basename "$f" .deb)
+            # name_version_arch — version is the middle field
+            candidates+=("$(echo "${b#"${pkg}_"}" | sed 's/_[^_]*$//')")
+        done
+    fi
+
+    # A downgrade only makes sense for versions strictly older than
+    # the installed one; dpkg --compare-versions gives Debian ordering.
+    if [[ -n "$current" ]] && command -v dpkg >/dev/null 2>&1; then
+        for v in "${candidates[@]}"; do
+            if dpkg --compare-versions "$v" lt "$current" 2>/dev/null; then
+                echo "$v"
+            fi
+        done
+    else
+        printf '%s\n' "${candidates[@]}"
     fi
 }
 
 # List cached versions
 list_cached_versions() {
     local pkg="$1"
+    local current="${2:-}"
     local versions=()
 
     if [[ -d "$PKG_CACHE" ]]; then
@@ -76,9 +123,18 @@ list_cached_versions() {
             if [[ -f "$snap/versions.txt" ]]; then
                 local ver
                 ver=$(grep "^${pkg}=" "$snap/versions.txt" | cut -d= -f2)
-                [[ -n "$ver" ]] && versions+=("$snapname:$ver")
+                [[ -n "$ver" ]] && versions+=("snap:$snapname:$ver")
             fi
         done
+    fi
+
+    # Debian: apt package lists (madison) + apt archive cache
+    if command -v apt-get >/dev/null 2>&1; then
+        local aptvers
+        aptvers=$(list_apt_versions "$pkg" "$current")
+        while IFS= read -r v; do
+            [[ -n "$v" ]] && versions+=("$v")
+        done <<< "$aptvers"
     fi
 
     if [[ ${#versions[@]} -gt 0 ]]; then
@@ -125,13 +181,39 @@ install_pkgfile() {
 
 # Download specific version
 # $cache_only is read from the caller's scope (bash dynamic scoping).
+# Which package manager owns $pkg — a stray pacman binary on a Debian
+# host must not shadow apt. Checks installed-db membership.
+detect_backend() {
+    local pkg="$1"
+    if command -v dpkg-query >/dev/null 2>&1 \
+        && dpkg-query -W "$pkg" >/dev/null 2>&1; then
+        echo apt; return
+    fi
+    if command -v rpm >/dev/null 2>&1 \
+        && rpm -q "$pkg" >/dev/null 2>&1; then
+        echo rpm; return
+    fi
+    if command -v pacman >/dev/null 2>&1 \
+        && pacman -Q "$pkg" >/dev/null 2>&1; then
+        echo pacman; return
+    fi
+    if command -v apt-get >/dev/null 2>&1; then echo apt
+    elif command -v pacman >/dev/null 2>&1; then echo pacman
+    elif command -v dnf >/dev/null 2>&1; then echo dnf
+    elif command -v zypper >/dev/null 2>&1; then echo zypper
+    elif command -v rpm >/dev/null 2>&1; then echo rpm
+    else echo none; fi
+}
+
 download_version() {
     local pkg="$1"
     local version="$2"
     local arch="$(uname -m)"
+    local backend
+    backend=$(detect_backend "$pkg")
 
     # Try different package managers
-    if command -v pacman &>/dev/null; then
+    if [[ "$backend" == pacman ]]; then
         # 1. Local package cache
         local cached
         cached=$(find_cached_pkgfile "$pkg" "$version" "$arch")
@@ -176,20 +258,29 @@ download_version() {
         install_pkgfile "$tmpdir/$file"
         rm -rf "$tmpdir"
         return 0
-    elif command -v apt-get &>/dev/null; then
+    elif [[ "$backend" == apt ]] && command -v apt-get &>/dev/null; then
         # Debian: use apt-get install pkg=version
         log_info "Installing $pkg=$version via apt..."
         sudo apt-get install -y "${pkg}=${version}"
         return 0
-    elif command -v dnf &>/dev/null; then
+    elif [[ "$backend" == dnf ]] && command -v dnf &>/dev/null; then
         # Fedora: use dnf downgrade
         log_info "Downgrading $pkg to $version via dnf..."
         sudo dnf downgrade -y "${pkg}-${version}"
         return 0
-    elif command -v zypper &>/dev/null; then
+    elif [[ "$backend" == zypper ]] && command -v zypper &>/dev/null; then
         # openSUSE: use zypper install with version
         log_info "Installing $pkg-$version via zypper..."
         sudo zypper install -y "${pkg}=${version}"
+        return 0
+    elif [[ "$backend" == rpm ]]; then
+        # Fedora/RHEL family: dnf downgrade, yum fallback
+        log_info "Downgrading $pkg to $version..."
+        if command -v dnf &>/dev/null; then
+            sudo dnf downgrade -y "${pkg}-${version}"
+        else
+            sudo yum downgrade -y "${pkg}-${version}"
+        fi
         return 0
     fi
 
@@ -281,13 +372,13 @@ main() {
     # List available versions
     if $list; then
         echo "Available versions for $pkg:"
-        list_cached_versions "$pkg" || true
+        list_cached_versions "$pkg" "$current_ver" | sed 's/^snap:[^:]*://' || true
         exit 0
     fi
 
     # Get versions to downgrade to
     local versions
-    versions=$(list_cached_versions "$pkg" 2>/dev/null || true)
+    versions=$(list_cached_versions "$pkg" "$current_ver" 2>/dev/null || true)
 
     if [[ -z "$versions" ]]; then
         log_error "No downgrade versions available for $pkg"
@@ -298,22 +389,22 @@ main() {
     local target_version=""
     if [[ -n "$snapshot" ]]; then
         # Find version in snapshot
-        target_version=$(echo "$versions" | grep "^${snapshot}:" | cut -d: -f2)
+        target_version=$(echo "$versions" | grep "^snap:${snapshot}:" | head -1 | sed 's/^snap:[^:]*://')
         if [[ -z "$target_version" ]]; then
             log_error "Version not found in snapshot $snapshot"
             exit 1
         fi
     else
-        # Interactive selection
+        # Interactive selection — strip the snap: marker for display
         if [[ -t 0 ]]; then
             echo "Available versions:"
-            echo "$versions" | nl -w2 -s'. '
+            echo "$versions" | sed 's/^snap:[^:]*://' | nl -w2 -s'. '
             read -rp "Select version [1]: " choice
             choice=${choice:-1}
-            target_version=$(echo "$versions" | sed -n "${choice}p" | cut -d: -f2)
+            target_version=$(echo "$versions" | sed -n "${choice}p" | sed 's/^snap:[^:]*://')
         else
-            # Non-interactive: pick latest available
-            target_version=$(echo "$versions" | tail -1 | cut -d: -f2)
+            # Non-interactive: pick latest available (last after sort -V)
+            target_version=$(echo "$versions" | tail -1 | sed 's/^snap:[^:]*://')
         fi
     fi
 
