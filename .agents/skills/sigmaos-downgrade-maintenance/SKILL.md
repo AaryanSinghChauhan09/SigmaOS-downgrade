@@ -1,6 +1,6 @@
 ---
 name: sigmaos-downgrade-maintenance
-description: Maintain SigmaOS-downgrade (sigmaos): Package downgrade tool for SigmaOS. Allows downgrading packages to previous versions using the package cache or remote archives. Inspired by Arch Linux downgrade.
+description: "Maintain SigmaOS-downgrade (sigmaos): Package downgrade tool for SigmaOS. Allows downgrading packages to previous versions using the package cache or remote archives. Inspired by Arch Linux downgrade."
 ---
 
 # SigmaOS-downgrade Maintenance & Parity Skill
