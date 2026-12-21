@@ -1,6 +1,6 @@
 # SigmaOS-downgrade Component Wiki
 
-Package downgrade tool for SigmaOS. Allows downgrading packages to previous versions using the package cache or remote archives. Inspired by Arch Linux downgrade.
+Package downgrade tool for SigmaOS. Allows downgrading packages to previous versions using the package cache or remote archives. Inspired by Arch Linux downgrade
 
 ## Overview
 
