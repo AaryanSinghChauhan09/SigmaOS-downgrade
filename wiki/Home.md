@@ -4,7 +4,7 @@ Package downgrade tool for SigmaOS. Allows downgrading packages to previous vers
 
 ## Overview
 
-`SigmaOS-downgrade` is a SigmaOS component repository. It follows the fleet-wide
+`SigmaOS-downgrade` — Package downgrade tool for SigmaOS. Allows downgrading packages to previous versions using the package cache or remote archives. Inspired by Arch Linux downgrade. It follows the fleet-wide
 engineering principles: single responsibility, fail-fast errors, secure
 defaults, AAA-tested code, and SigmaOS identity only.
 
