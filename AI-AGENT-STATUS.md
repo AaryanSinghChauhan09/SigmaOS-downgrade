@@ -8,7 +8,7 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 
 - **Component:** SigmaOS-downgrade
 - **Description:** Package downgrade tool for SigmaOS. Allows downgrading packages to previous versions using the package cache or remote archives. Inspired by Arch Linux downgrade.
-- **Implementation:** Rust crate — 1 source file(s), ~50 LOC
+- **Implementation:** Rust crate — 1 source file(s), ~50 LOC + shell tool(s): `sigmaos-downgrade`
 - **Language:** rust · **Maturity:** Stable
 - **Tests:** `tests/` present · **CI workflows:** 1
 - **Last commit:** docs: sync AGENTS.md skills and add missing wiki Home.md (2026-12-20)
