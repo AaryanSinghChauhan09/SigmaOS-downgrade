@@ -20,6 +20,12 @@ Package downgrade tool for SigmaOS, inspired by Arch Linux `downgrade`.
 
 - `downgrade/restore/list`
 
+## What's next
+
+- Declared next milestone: Integration with sigmaos-pm dispatcher
+- Regression-watch: keep parity audits green, respond to fleet issues, and document behavior changes in `wiki/`.
+- Agent entry points: `AGENTS.md` (rules), `STATUS.md` (current state + fleet connections), `COMPONENT.toml` (contract), `wiki/` (full docs).
+
 ## See Also
 
 - [SigmaOS](https://github.com/AaryanSinghChauhan09/SigmaOS) — fleet connector & registry
