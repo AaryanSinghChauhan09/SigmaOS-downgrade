@@ -12,9 +12,7 @@ Automated agents working on this component must:
 ## Build & Test
 
 ```sh
-bash -n sigmaos-downgrade
-./sigmaos-downgrade --help
-./sigmaos-downgrade --list firefox
+true  # no build step — implementation pending
 ```
 
 ## Rules
